@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamX IPTV Player</title>
+    <!-- Video.js para suporte a HLS/m3u8 em TVs e Celulares -->
+    <link href="https://vjs.zencdn.net/7.20.3/video-js.css" rel="stylesheet" />
+    <style>
+        :root {
+            --bg-primary: #0f1015;
+            --bg-secondary: #1a1c23;
+            --accent-color: #e50914;
+            --text-main: #ffffff;
+            --text-muted: #a0a0a0;
+            --focus-border: #38ef7d;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            outline: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+        }
+
+        /* Menu Lateral (TV & Mobile) */
+        .sidebar {
+            width: 240px;
+            background-color: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 15px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 12px 15px;
+            text-align: left;
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        /* Suporte a Foco de Controle Remoto (Android TV) */
+        .nav-btn:hover, .nav-btn:focus, .nav-btn.active {
+            background-color: var(--accent-color);
+            color: var(--text-main);
+            transform: scale(1.02);
+        }
+
+        /* Área Principal */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* Modais e Painéis */
+        .panel {
+            display: none;
+            height: 100%;
+        }
+
+        .panel.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Formulários */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 500px;
+            margin: 40px auto;
+            width: 100%;
+            background: var(--bg-secondary);
+            padding: 30px;
+            border-radius: 12px;
+        }
+
+        input[type="text"] {
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #0f1015;
+            color: white;
+            font-size: 1rem;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--focus-border);
+        }
+
+        .btn-submit {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .btn-submit:focus {
+            outline: 2px solid var(--focus-border);
+        }
+
+        /* Grade de Conteúdo (Canais, Filmes, Séries) */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 20px;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .card {
+            background-color: var(--bg-secondary);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            aspect-ratio: 16/9;
+            transition: transform 0.2s, border 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .card:hover, .card:focus {
+            transform: scale(1.05);
+            border-color: var(--focus-border);
+            background-color: #252833;
+        }
+
+        .card img {
+            max-width: 80%;
+            max-height: 60%;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+
+        .card-title {
+            font-size: 0.85rem;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+
+        /* Player Modal */
+        .player-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: black;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+        }
+
+        .player-modal.active {
+            display: flex;
+        }
+
+        .close-player {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 101;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .video-js {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Responsividade para Celulares */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: 60px;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-around;
+                padding: 5px;
+            }
+            .logo {
+                display: none;
+            }
+            .nav-btn {
+                padding: 8px;
+                font-size: 0.8rem;
+            }
+            .grid-container {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navegação -->
+    <nav class="sidebar">
+        <div class="logo">STREAMX</div>
+        <button class="nav-btn active" tabindex="1" onclick="switchPanel('tv')">TV ao Vivo</button>
+        <button class="nav-btn" tabindex="2" onclick="switchPanel('movies')">Filmes</button>
+        <button class="nav-btn" tabindex="3" onclick="switchPanel('series')">Séries</button>
+        <button class="nav-btn" tabindex="4" onclick="switchPanel('settings')">Playlists</button>
+    </nav>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-content">
+        <!-- TV ao Vivo -->
+        <section id="panel-tv" class="panel active">
+            <div id="grid-tv" class="grid-container"></div>
+        </section>
+
+        <!-- Filmes -->
+        <section id="panel-movies" class="panel">
+            <div id="grid-movies" class="grid-container"></div>
+        </section>
+
+        <!-- Séries -->
+        <section id="panel-series" class="panel">
+            <div id="grid-series" class="grid-container"></div>
+        </section>
+
+        <!-- Adicionar Playlist -->
+        <section id="panel-settings" class="panel">
+            <div class="form-group">
+                <h2>Adicionar Lista IPTV</h2>
+                <input type="text" id="m3u-url" placeholder="Cole a URL M3U/M3U8 aqui..." tabindex="5">
+                <button class="btn-submit" tabindex="6" onclick="loadPlaylist()">Carregar Lista</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Reprodutor de Vídeo -->
+    <div id="playerModal" class="player-modal">
+        <button class="close-player" onclick="closePlayer()">Voltar (X)</button>
+        <video id="iptv-player" class="video-js vjs-default-skin" controls preload="auto"></video>
+    </div>
+
+    <!-- Script Video.js -->
+    <script src="https://vjs.zencdn.net/7.20.3/video.js"></script>
+
+    <script>
+        let playlistData = [];
+        let player = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            player = videojs('iptv-player');
+            
+            // Tenta carregar lista salva no localStorage
+            const savedUrl = localStorage.getItem('iptv_url');
+            if (savedUrl) {
+                document.getElementById('m3u-url').value = savedUrl;
+                fetchPlaylist(savedUrl);
+            }
+        });
+
+        // Alternar entre abas
+        function switchPanel(panelName) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+            document.getElementById(`panel-${panelName}`).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Buscar e ler arquivo M3U
+        function loadPlaylist() {
+            const url = document.getElementById('m3u-url').value.trim();
+            if (!url) return alert('Por favor, insira uma URL válida!');
+            
+            localStorage.setItem('iptv_url', url);
+            fetchPlaylist(url);
+        }
+
+        function fetchPlaylist(url) {
+            fetch(url)
+                .then(res => res.text())
+                .then(data => {
+                    parseM3U(data);
+                    alert('Lista carregada com sucesso!');
+                    switchPanel('tv');
+                })
+                .catch(err => {
+                    alert('Erro ao carregar a lista. Verifique a URL ou permissões de CORS.');
+                    console.error(err);
+                });
+        }
+
+        // Parser M3U Simples
+        function parseM3U(content) {
+            playlistData = [];
+            const lines = content.split('\n');
+            let currentItem = null;
+
+            lines.forEach(line => {
+                line = line.trim();
+                if (line.startsWith('#EXTINF:')) {
+                    currentItem = { title: 'Sem Nome', logo: '', url: '', type: 'tv' };
+                    
+                    // Extrair Nome
+                    const nameMatch = line.match(/,(.+)$/);
+                    if (nameMatch) currentItem.title = nameMatch[1];
+
+                    // Extrair Logo
+                    const logoMatch = line.match(/tvg-logo="([^"]+)"/);
+                    if (logoMatch) currentItem.logo = logoMatch[1];
+
+                    // Categorizar por tipo (Estimativa simples por nome/tags)
+                    const titleLower = currentItem.title.toLowerCase();
+                    if (line.includes('group-title="Filmes"') || titleLower.includes('filme')) {
+                        currentItem.type = 'movie';
+                    } else if (line.includes('group-title="Séries"') || titleLower.includes('série') || titleLower.includes('s01')) {
+                        currentItem.type = 'series';
+                    }
+                } else if (line.startsWith('http') && currentItem) {
+                    currentItem.url = line;
+                    playlistData.push(currentItem);
+                    currentItem = null;
+                }
+            });
+
+            renderContent();
+        }
+
+        // Renderizar conteúdo nas telas
+        function renderContent() {
+            const tvGrid = document.getElementById('grid-tv');
+            const moviesGrid = document.getElementById('grid-movies');
+            const seriesGrid = document.getElementById('grid-series');
+
+            tvGrid.innerHTML = '';
+            moviesGrid.innerHTML = '';
+            seriesGrid.innerHTML = '';
+
+            let tabIndexCounter = 10;
+
+            playlistData.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.setAttribute('tabindex', tabIndexCounter++);
+                
+                const img = item.logo ? `<img src="${item.logo}" alt="Logo" onerror="this.style.display='none'">` : '';
+                card.innerHTML = `${img}<div class="card-title">${item.title}</div>`;
+                
+                card.onclick = () => playStream(item.url);
+                card.onkeydown = (e) => {
+                    if (e.key === 'Enter') playStream(item.url);
+                };
+
+                if (item.type === 'movie') moviesGrid.appendChild(card);
+                else if (item.type === 'series') seriesGrid.appendChild(card);
+                else tvGrid.appendChild(card);
+            });
+        }
+
+        // Executar Reprodução
+        function playStream(url) {
+            const modal = document.getElementById('playerModal');
+            modal.classList.add('active');
+            
+            player.src({
+                src: url,
+                type: url.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4'
+            });
+            player.play();
+        }
+
+        // Fechar Player
+        function closePlayer() {
+            const modal = document.getElementById('playerModal');
+            modal.classList.remove('active');
+            player.pause();
+        }
+
+        // Suporte para tecla Voltar no controle remoto da TV
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'Back' || e.keyCode === 10009) {
+                closePlayer();
+            }
+        });
+    </script>
+</body>
+</html>
